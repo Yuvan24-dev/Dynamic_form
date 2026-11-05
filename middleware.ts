@@ -1,22 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export function middleware(request: NextRequest) {
-  let ownerId = request.cookies.get("dynamic_form_owner")?.value;
-  if (!ownerId) {
-    ownerId = crypto.randomUUID();
-    request.cookies.set("dynamic_form_owner", ownerId);
-  }
+  const existingOwnerId = request.cookies.get("dynamic_form_owner")?.value;
 
-  const response = NextResponse.next({ request });
-  if (!request.cookies.get("dynamic_form_owner")?.value) {
+  const response = NextResponse.next();
+
+  if (!existingOwnerId) {
+    const ownerId = crypto.randomUUID();
+
     response.cookies.set("dynamic_form_owner", ownerId, {
       httpOnly: true,
-      sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 30,
     });
   }
+
   return response;
 }
 
