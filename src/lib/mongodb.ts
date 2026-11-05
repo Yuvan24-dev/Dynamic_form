@@ -1,9 +1,9 @@
 import mongoose from "mongoose";
 
-const uri: string = process.env.MONGODB_URI ?? "";
+const uri = process.env.MONGODB_URI;
 
 if (!uri) {
-  throw new Error("Please define MONGODB_URI in your .env.local file");
+  throw new Error("MONGODB_URI environment variable is missing");
 }
 
 type MongooseCache = {
@@ -16,28 +16,34 @@ declare global {
   var mongooseCache: MongooseCache | undefined;
 }
 
-const cache = global.mongooseCache ?? {
+const cache: MongooseCache = global.mongooseCache ?? {
   conn: null,
   promise: null,
 };
 
 global.mongooseCache = cache;
 
-export async function connectDB() {
+export async function connectDB(): Promise<typeof mongoose> {
   if (cache.conn) {
     return cache.conn;
   }
 
   if (!cache.promise) {
-    cache.promise = mongoose.connect(uri).then((m) => m);
+    cache.promise = mongoose
+      .connect(uri!, {
+        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000,
+      })
+      .then((m) => {
+        cache.conn = m;
+        return m;
+      })
+      .catch((error) => {
+        cache.promise = null;
+        cache.conn = null;
+        throw error;
+      });
   }
 
-  try {
-    cache.conn = await cache.promise;
-  } catch (error) {
-    cache.promise = null;
-    throw error;
-  }
-
-  return cache.conn;
+  return cache.promise;
 }
